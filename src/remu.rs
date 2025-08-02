@@ -66,16 +66,28 @@ impl REMU {
     pub fn run(&mut self) -> REMUState {
         match self.mode {
             REMUMode::Debug => {
-                todo!("Debug mode not implemented yet");
+                use crate::isa::Instruction;
+                use std::io::stdin;
+
+                loop {
+                    let pc = self.cpu.get_pc();
+                    let bin_inst = self.mem.read(pc, 4);
+                    let inst = Instruction::decode(bin_inst);
+                    println!("{pc:#010x} -> {bin_inst:#010x} {inst:?}");
+
+                    let mut buffer = String::new();
+                    stdin().read_line(&mut buffer).unwrap();
+                    self.state = self.cpu.execute(1, &mut self.mem);
+
+                    if !matches!(self.state, REMUState::Running { .. }) {
+                        break;
+                    }
+                }
             }
             REMUMode::Normal => {
                 self.state = self.cpu.execute(u64::MAX, &mut self.mem);
             }
         }
-        self.state
-    }
-
-    pub fn get_state(&self) -> REMUState {
         self.state
     }
 }

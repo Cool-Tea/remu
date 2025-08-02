@@ -11,6 +11,7 @@ const N_MASK: u32 = 0b11111111111111111111111111111111;
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Debug, Clone, Copy)]
 pub enum Instruction {
+    // RV32 Base Integer Instructions
     LUI { rd: u8, imm: i32 },
     AUIPC { rd: u8, imm: i32 },
     JAL { rd: u8, imm: i32 },
@@ -50,6 +51,16 @@ pub enum Instruction {
     AND { rd: u8, rs1: u8, rs2: u8 },
     ECALL,
     EBREAK,
+
+    // RV32M Extended Instructions
+    MUL { rd: u8, rs1: u8, rs2: u8 },
+    MULH { rd: u8, rs1: u8, rs2: u8 },
+    MULHSU { rd: u8, rs1: u8, rs2: u8 },
+    MULHU { rd: u8, rs1: u8, rs2: u8 },
+    DIV { rd: u8, rs1: u8, rs2: u8 },
+    DIVU { rd: u8, rs1: u8, rs2: u8 },
+    REM { rd: u8, rs1: u8, rs2: u8 },
+    REMU { rd: u8, rs1: u8, rs2: u8 },
 }
 
 macro_rules! sign_extend {
@@ -174,6 +185,16 @@ impl Instruction {
         inst_pattern!(inst, SRAI, R, 0b01000000000000000101000000010011);
         inst_pattern!(inst, ADD, R, 0b00000000000000000000000000110011);
         inst_pattern!(inst, SUB, R, 0b01000000000000000000000000110011);
+
+        inst_pattern!(inst, MUL, R, 0b00000010000000000000000000110011);
+        inst_pattern!(inst, MULH, R, 0b00000010000000000001000000110011);
+        inst_pattern!(inst, MULHSU, R, 0b00000010000000000010000000110011);
+        inst_pattern!(inst, MULHU, R, 0b00000010000000000011000000110011);
+        inst_pattern!(inst, DIV, R, 0b00000010000000000100000000110011);
+        inst_pattern!(inst, DIVU, R, 0b00000010000000000101000000110011);
+        inst_pattern!(inst, REM, R, 0b00000010000000000110000000110011);
+        inst_pattern!(inst, REMU, R, 0b00000010000000000111000000110011);
+
         inst_pattern!(inst, SLL, R, 0b00000000000000000001000000110011);
         inst_pattern!(inst, SLT, R, 0b00000000000000000010000000110011);
         inst_pattern!(inst, SLTU, R, 0b00000000000000000011000000110011);

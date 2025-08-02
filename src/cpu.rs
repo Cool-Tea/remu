@@ -19,24 +19,27 @@ impl CPU {
         self.gpr.fill(0);
     }
 
+    pub fn get_pc(&self) -> u32 {
+        self.pc
+    }
+
     pub fn execute(&mut self, n_inst: u64, mem: &mut Memory) -> REMUState {
+        let mut state = REMUState::Running { pc: self.pc };
         for _ in 0..n_inst {
             let inst = mem.read(self.pc, 4);
             self.pc = self.pc.wrapping_add(4);
-            let state = self.execute_inst(inst, mem);
-            if !matches!(state, REMUState::Running { pc: _ }) {
-                return state;
+            state = self.execute_inst(inst, mem);
+            if !matches!(state, REMUState::Running { .. }) {
+                break;
             }
         }
-        REMUState::Halted {
-            pc: self.pc.wrapping_sub(4),
-            ret_code: self.gpr[10],
-        }
+        state
     }
 
     fn execute_inst(&mut self, inst: u32, mem: &mut Memory) -> REMUState {
         self.gpr[0] = 0; // x0 is always zero
         match Instruction::decode(inst) {
+            // RV32 Base Integer Instructions
             Instruction::LUI { rd, imm } => {
                 self.gpr[rd as usize] = imm as u32;
             }
@@ -222,6 +225,62 @@ impl CPU {
                     pc: self.pc.wrapping_sub(4),
                     ret_code: self.gpr[10], // a0 register
                 };
+            }
+
+            // RV32M Extended Instructions
+            Instruction::MUL { rd, rs1, rs2 } => {
+                self.gpr[rd as usize] = self.gpr[rs1 as usize].wrapping_mul(self.gpr[rs2 as usize]);
+            }
+            Instruction::MULH { rd, rs1, rs2 } => {
+                let a = self.gpr[rs1 as usize] as i32 as i64;
+                let b = self.gpr[rs2 as usize] as i32 as i64;
+                self.gpr[rd as usize] = ((a * b) >> 32) as u32;
+            }
+            Instruction::MULHSU { rd, rs1, rs2 } => {
+                let a = self.gpr[rs1 as usize] as i32 as i64;
+                let b = self.gpr[rs2 as usize] as i64;
+                self.gpr[rd as usize] = ((a * b) >> 32) as u32;
+            }
+            Instruction::MULHU { rd, rs1, rs2 } => {
+                let a = self.gpr[rs1 as usize] as u64;
+                let b = self.gpr[rs2 as usize] as u64;
+                self.gpr[rd as usize] = ((a * b) >> 32) as u32;
+            }
+            Instruction::DIV { rd, rs1, rs2 } => {
+                if self.gpr[rs2 as usize] == 0 {
+                    self.gpr[rd as usize] = u32::MAX; // Division by zero
+                } else {
+                    let a = self.gpr[rs1 as usize] as i32;
+                    let b = self.gpr[rs2 as usize] as i32;
+                    self.gpr[rd as usize] = a.wrapping_div(b) as u32;
+                }
+            }
+            Instruction::DIVU { rd, rs1, rs2 } => {
+                if self.gpr[rs2 as usize] == 0 {
+                    self.gpr[rd as usize] = u32::MAX; // Division by zero
+                } else {
+                    let a = self.gpr[rs1 as usize];
+                    let b = self.gpr[rs2 as usize];
+                    self.gpr[rd as usize] = a / b;
+                }
+            }
+            Instruction::REM { rd, rs1, rs2 } => {
+                if self.gpr[rs2 as usize] == 0 {
+                    self.gpr[rd as usize] = self.gpr[rs1 as usize]; // Remainder by zero
+                } else {
+                    let a = self.gpr[rs1 as usize] as i32;
+                    let b = self.gpr[rs2 as usize] as i32;
+                    self.gpr[rd as usize] = a.wrapping_rem(b) as u32;
+                }
+            }
+            Instruction::REMU { rd, rs1, rs2 } => {
+                if self.gpr[rs2 as usize] == 0 {
+                    self.gpr[rd as usize] = self.gpr[rs1 as usize]; // Remainder by zero
+                } else {
+                    let a = self.gpr[rs1 as usize];
+                    let b = self.gpr[rs2 as usize];
+                    self.gpr[rd as usize] = a % b;
+                }
             }
         }
         REMUState::Running { pc: self.pc }

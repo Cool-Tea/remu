@@ -18,8 +18,9 @@ fn main() {
 
     let mut remu = REMU::new(REMUMode::Normal);
     remu.load_image(img);
+    remu.set_mode(REMUMode::Debug);
     match remu.run() {
-        remu::REMUState::Running { pc: _ } => unreachable!("REMU should not return to main loop"),
+        remu::REMUState::Running { .. } => unreachable!("REMU should not return to main loop"),
         remu::REMUState::Halted { pc, ret_code } => {
             println!("Halted at PC: {pc:#010x}, Return Code: {ret_code}")
         }
