@@ -30,45 +30,55 @@ impl Memory {
         self.data[..buffer.len()].copy_from_slice(&buffer);
     }
 
-    fn address(&self, address: u32) -> u32 {
+    fn guest_to_host(&self, address: u32) -> u32 {
         if address < self.base_addr || address >= self.base_addr + self.data.len() as u32 {
             panic!("Memory access out of bounds: {address:#010x}");
         }
         address - self.base_addr
     }
 
-    pub fn read(&self, address: u32, len: u32) -> u32 {
-        let address = self.address(address);
+    pub fn vread(&self, vaddr: u32, len: u32) -> u32 {
+        // TODO:
+        let paddr = vaddr;
+        self.pread(paddr, len)
+    }
+
+    pub fn vwrite(&mut self, vaddr: u32, len: u32, value: u32) {
+        // TODO:
+        let paddr = vaddr;
+        self.pwrite(paddr, len, value);
+    }
+
+    pub fn pread(&self, paddr: u32, len: u32) -> u32 {
+        let haddr = self.guest_to_host(paddr);
         match len {
-            1 => self.data[address as usize] as u32,
-            2 => {
-                self.data[address as usize] as u32 | (self.data[(address + 1) as usize] as u32) << 8
-            }
+            1 => self.data[haddr as usize] as u32,
+            2 => self.data[haddr as usize] as u32 | (self.data[(haddr + 1) as usize] as u32) << 8,
             4 => {
-                self.data[address as usize] as u32
-                    | (self.data[(address + 1) as usize] as u32) << 8
-                    | (self.data[(address + 2) as usize] as u32) << 16
-                    | (self.data[(address + 3) as usize] as u32) << 24
+                self.data[haddr as usize] as u32
+                    | (self.data[(haddr + 1) as usize] as u32) << 8
+                    | (self.data[(haddr + 2) as usize] as u32) << 16
+                    | (self.data[(haddr + 3) as usize] as u32) << 24
             }
             _ => panic!("Unsupported read length: {len}"),
         }
     }
 
-    pub fn write(&mut self, address: u32, len: u32, value: u32) {
-        let address = self.address(address);
+    pub fn pwrite(&mut self, paddr: u32, len: u32, value: u32) {
+        let haddr = self.guest_to_host(paddr);
         match len {
             1 => {
-                self.data[address as usize] = (value & 0xFF) as u8;
+                self.data[haddr as usize] = (value & 0xFF) as u8;
             }
             2 => {
-                self.data[address as usize] = (value & 0xFF) as u8;
-                self.data[(address + 1) as usize] = ((value >> 8) & 0xFF) as u8;
+                self.data[haddr as usize] = (value & 0xFF) as u8;
+                self.data[(haddr + 1) as usize] = ((value >> 8) & 0xFF) as u8;
             }
             4 => {
-                self.data[address as usize] = (value & 0xFF) as u8;
-                self.data[(address + 1) as usize] = ((value >> 8) & 0xFF) as u8;
-                self.data[(address + 2) as usize] = ((value >> 16) & 0xFF) as u8;
-                self.data[(address + 3) as usize] = ((value >> 24) & 0xFF) as u8;
+                self.data[haddr as usize] = (value & 0xFF) as u8;
+                self.data[(haddr + 1) as usize] = ((value >> 8) & 0xFF) as u8;
+                self.data[(haddr + 2) as usize] = ((value >> 16) & 0xFF) as u8;
+                self.data[(haddr + 3) as usize] = ((value >> 24) & 0xFF) as u8;
             }
             _ => panic!("Unsupported write length: {len}"),
         }

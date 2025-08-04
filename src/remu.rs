@@ -5,22 +5,14 @@ use crate::mem::Memory;
 pub enum REMUState {
     Running { pc: u32 },
     Halted { pc: u32, ret_code: u32 },
-    Aborted { pc: u32, ret_code: u32 },
 }
 
 impl PartialEq for REMUState {
     fn eq(&self, other: &Self) -> bool {
         matches!(
             (self, other),
-            (Self::Running { pc: _ }, Self::Running { pc: _ })
-                | (
-                    Self::Halted { pc: _, ret_code: _ },
-                    Self::Halted { pc: _, ret_code: _ }
-                )
-                | (
-                    Self::Aborted { pc: _, ret_code: _ },
-                    Self::Aborted { pc: _, ret_code: _ }
-                )
+            (Self::Running { .. }, Self::Running { .. })
+                | (Self::Halted { .. }, Self::Halted { .. })
         )
     }
 }
@@ -51,7 +43,7 @@ impl REMU {
             mode,
         };
         let dummy = 0b00000000000100000000000001110011;
-        remu.mem.write(BASE_ADDRESS, 4, dummy);
+        remu.mem.pwrite(BASE_ADDRESS, 4, dummy);
         remu
     }
 
@@ -71,7 +63,7 @@ impl REMU {
 
                 loop {
                     let pc = self.cpu.get_pc();
-                    let bin_inst = self.mem.read(pc, 4);
+                    let bin_inst = self.mem.vread(pc, 4);
                     let inst = Instruction::decode(bin_inst);
                     println!("{pc:#010x} -> {bin_inst:#010x} {inst:?}");
 

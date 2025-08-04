@@ -20,13 +20,11 @@ fn main() {
     remu.load_image(img);
     remu.set_mode(REMUMode::Debug);
     match remu.run() {
-        remu::REMUState::Running { .. } => unreachable!("REMU should not return to main loop"),
+        remu::REMUState::Running { pc } => {
+            unreachable!("REMU should not return to main loop: {pc:#010x}")
+        }
         remu::REMUState::Halted { pc, ret_code } => {
             println!("Halted at PC: {pc:#010x}, Return Code: {ret_code}")
-        }
-        remu::REMUState::Aborted { pc, ret_code } => {
-            println!("Aborted at PC: {pc:#010x}, Return Code: {ret_code}");
-            process::exit(ret_code as i32);
         }
     }
 }

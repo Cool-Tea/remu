@@ -14,10 +14,10 @@ impl CPU {
         CPU { pc, gpr: [0; 32] }
     }
 
-    pub fn reset(&mut self, pc: u32) {
-        self.pc = pc;
-        self.gpr.fill(0);
-    }
+    // pub fn reset(&mut self, pc: u32) {
+    //     self.pc = pc;
+    //     self.gpr.fill(0);
+    // }
 
     pub fn get_pc(&self) -> u32 {
         self.pc
@@ -26,7 +26,7 @@ impl CPU {
     pub fn execute(&mut self, n_inst: u64, mem: &mut Memory) -> REMUState {
         let mut state = REMUState::Running { pc: self.pc };
         for _ in 0..n_inst {
-            let inst = mem.read(self.pc, 4);
+            let inst = mem.vread(self.pc, 4);
             self.pc = self.pc.wrapping_add(4);
             state = self.execute_inst(inst, mem);
             if !matches!(state, REMUState::Running { .. }) {
@@ -94,43 +94,43 @@ impl CPU {
             }
             Instruction::LB { rd, rs1, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
-                let byte = mem.read(address, 1) as u8;
+                let byte = mem.vread(address, 1) as u8;
                 self.gpr[rd as usize] = byte as i32 as u32;
             }
             Instruction::LH { rd, rs1, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
-                let half_word = mem.read(address, 2) as u16;
+                let half_word = mem.vread(address, 2) as u16;
                 self.gpr[rd as usize] = half_word as i32 as u32;
             }
             Instruction::LW { rd, rs1, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
-                let word = mem.read(address, 4);
+                let word = mem.vread(address, 4);
                 self.gpr[rd as usize] = word;
             }
             Instruction::LBU { rd, rs1, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
-                let byte = mem.read(address, 1);
+                let byte = mem.vread(address, 1);
                 self.gpr[rd as usize] = byte;
             }
             Instruction::LHU { rd, rs1, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
-                let half_word = mem.read(address, 2);
+                let half_word = mem.vread(address, 2);
                 self.gpr[rd as usize] = half_word;
             }
             Instruction::SB { rs1, rs2, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
                 let byte = (self.gpr[rs2 as usize] & 0xFF) as u8;
-                mem.write(address, 1, byte as u32);
+                mem.vwrite(address, 1, byte as u32);
             }
             Instruction::SH { rs1, rs2, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
                 let half_word = (self.gpr[rs2 as usize] & 0xFFFF) as u16;
-                mem.write(address, 2, half_word as u32);
+                mem.vwrite(address, 2, half_word as u32);
             }
             Instruction::SW { rs1, rs2, imm } => {
                 let address = self.gpr[rs1 as usize].wrapping_add_signed(imm);
                 let word = self.gpr[rs2 as usize];
-                mem.write(address, 4, word);
+                mem.vwrite(address, 4, word);
             }
             Instruction::ADDI { rd, rs1, imm } => {
                 self.gpr[rd as usize] = self.gpr[rs1 as usize].wrapping_add_signed(imm);
