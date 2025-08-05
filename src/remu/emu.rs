@@ -1,4 +1,4 @@
-use crate::config::{BASE_ADDRESS, MEMORY_SIZE};
+use crate::config::{BASE_ADDRESS, MEMORY_SIZE, REG_NAMES};
 use crate::cpu::CPU;
 use crate::isa::Instruction;
 use crate::mem::Memory;
@@ -6,6 +6,7 @@ use crate::remu::{cmd::REMUCommand, mode::REMUMode, state::REMUState};
 use crate::utils::expr::evaluate_with_variables;
 
 #[allow(clippy::upper_case_acronyms)]
+#[derive(Debug, Clone)]
 pub struct REMU {
     cpu: CPU,
     mem: Memory,
@@ -78,8 +79,8 @@ impl REMU {
                 }
                 Some(REMUCommand::InfoRegs) => {
                     println!("==== GPRS ====");
-                    for (name, &value) in self.cpu.get_mapping().iter() {
-                        println!("{name:4} {value:#010x}");
+                    for (i, &value) in self.cpu.get_gprs().iter().enumerate() {
+                        println!("{:4} {value:#010x}", REG_NAMES[i]);
                     }
                 }
                 Some(REMUCommand::InfoPoints) => {
@@ -105,7 +106,7 @@ impl REMU {
                 Some(REMUCommand::Print { expr }) => {
                     match evaluate_with_variables(&expr, &self.cpu.get_mapping()) {
                         Ok(value) => {
-                            println!("'{expr}' = {value}");
+                            println!("'{expr}' = {}", value as i32);
                         }
                         Err(e) => {
                             println!("Error '{expr}': {e}");

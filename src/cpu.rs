@@ -24,9 +24,9 @@ impl CPU {
         self.pc
     }
 
-    // pub fn get_gprs(&self) -> &[u32; 32] {
-    //     &self.gpr
-    // }
+    pub fn get_gprs(&self) -> &[u32; 32] {
+        &self.gpr
+    }
 
     pub fn get_mapping(&self) -> std::collections::HashMap<String, u32> {
         self.gpr

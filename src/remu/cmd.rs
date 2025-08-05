@@ -1,3 +1,4 @@
+#[derive(Debug, Clone)]
 pub enum REMUCommand {
     Help,
     Continue,
@@ -14,38 +15,44 @@ pub enum REMUCommand {
 
 impl REMUCommand {
     pub fn parse(input: &str) -> Option<Self> {
-        let parts: Vec<&str> = input.split_whitespace().collect();
-        match parts.as_slice() {
-            ["help"] => Some(Self::Help),
-            ["c"] => Some(Self::Continue),
-            ["q"] => Some(Self::Quit),
-            ["s"] => Some(Self::Step { count: 1 }),
-            ["s", count] => {
-                if let Ok(count) = count.parse::<u32>() {
-                    Some(Self::Step { count })
-                } else {
-                    println!("Invalid step count: {count}");
-                    None
-                }
+        let (cmd, args) = match input.split_once(' ') {
+            Some((cmd, args)) => (cmd.trim(), args.trim()),
+            None => (input.trim(), ""),
+        };
+        match cmd {
+            "help" => Some(REMUCommand::Help),
+            "c" => Some(REMUCommand::Continue),
+            "q" => Some(REMUCommand::Quit),
+            "s" => {
+                let count = args.parse().unwrap_or(1);
+                Some(REMUCommand::Step { count })
             }
-            ["info", "r"] => Some(Self::InfoRegs),
-            ["info", "p"] => Some(Self::InfoPoints),
-            ["x", len, expr] => Some(Self::Scan {
-                expr: expr.to_string(),
-                len: len.parse().ok()?,
+            "info" => match args {
+                "r" => Some(REMUCommand::InfoRegs),
+                "p" => Some(REMUCommand::InfoPoints),
+                _ => None,
+            },
+            "x" => {
+                let (len, expr) = args.split_once(' ')?;
+                let len = len.parse().ok()?;
+                Some(REMUCommand::Scan {
+                    expr: expr.to_string(),
+                    len,
+                })
+            }
+            "p" => Some(REMUCommand::Print {
+                expr: args.to_string(),
             }),
-            ["p", expr] => Some(Self::Print {
-                expr: expr.to_string(),
+            "w" => Some(REMUCommand::Watchpoint {
+                expr: args.to_string(),
             }),
-            ["w", expr] => Some(Self::Watchpoint {
-                expr: expr.to_string(),
+            "b" => Some(REMUCommand::Breakpoint {
+                expr: args.to_string(),
             }),
-            ["b", expr] => Some(Self::Breakpoint {
-                expr: expr.to_string(),
-            }),
-            ["d", id] => Some(Self::Deletepoint {
-                id: id.parse().ok()?,
-            }),
+            "d" => {
+                let id = args.parse().ok()?;
+                Some(REMUCommand::Deletepoint { id })
+            }
             _ => None,
         }
     }
@@ -58,10 +65,10 @@ impl REMUCommand {
         s [count] - Step through instructions (default count is 1)
         info r - Show register information
         info p - Show breakpoint/watchpoint information
-        x [len] [address] - Examine memory at address with length len
-        p [expression] - Print the value of an expression
-        w [expression] - Set a watchpoint for an expression
-        b [expression] - Set a breakpoint for an expression
+        x [len] [expr] - Examine memory at address (from expr) with length len
+        p [expr] - Print the value of an expression
+        w [expr] - Set a watchpoint for an expression
+        b [expr] - Set a breakpoint for an expression
         d [id] - Delete a breakpoint/watchpoint by ID"
     }
 }
