@@ -3,7 +3,7 @@ use crate::cpu::CPU;
 use crate::isa::Instruction;
 use crate::mem::Memory;
 use crate::remu::{cmd::REMUCommand, mode::REMUMode, state::REMUState};
-use crate::utils::expr::evaluate_with_variables;
+use crate::utils::expr::evaluate_expr;
 
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Debug, Clone)]
@@ -90,7 +90,7 @@ impl REMU {
                     if len == 0 {
                         continue;
                     }
-                    match evaluate_with_variables(&expr, &self.cpu.get_mapping()) {
+                    match evaluate_expr(&expr, &self.cpu.get_mapping(), &self.mem) {
                         Ok(addr) => {
                             print!("{addr:#010x} ->");
                             for i in 0..len {
@@ -104,7 +104,7 @@ impl REMU {
                     }
                 }
                 Some(REMUCommand::Print { expr }) => {
-                    match evaluate_with_variables(&expr, &self.cpu.get_mapping()) {
+                    match evaluate_expr(&expr, &self.cpu.get_mapping(), &self.mem) {
                         Ok(value) => {
                             println!("'{expr}' = {}", value as i32);
                         }
