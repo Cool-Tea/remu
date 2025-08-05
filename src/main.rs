@@ -1,15 +1,16 @@
+mod config;
 mod cpu;
 mod isa;
 mod mem;
 mod remu;
+mod utils;
 
-use crate::remu::{REMU, REMUMode};
-use std::env;
-use std::process;
+use crate::remu::{emu::REMU, mode::REMUMode, state::REMUState};
+use std::{env, process};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 2 {
+    if args.len() < 2 {
         eprintln!("Usage: {} <image_file>", args[0]);
         process::exit(1);
     }
@@ -20,10 +21,10 @@ fn main() {
     remu.load_image(img);
     remu.set_mode(REMUMode::Debug);
     match remu.run() {
-        remu::REMUState::Running { pc } => {
+        REMUState::Running { pc } => {
             unreachable!("REMU should not return to main loop: {pc:#010x}")
         }
-        remu::REMUState::Halted { pc, ret_code } => {
+        REMUState::Halted { pc, ret_code } => {
             println!("Halted at PC: {pc:#010x}, Return Code: {ret_code}")
         }
     }

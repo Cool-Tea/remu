@@ -1,6 +1,7 @@
+use crate::config::REG_NAMES;
 use crate::isa::Instruction;
 use crate::mem::Memory;
-use crate::remu::REMUState;
+use crate::remu::state::REMUState;
 
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Debug, Clone)]
@@ -21,6 +22,18 @@ impl CPU {
 
     pub fn get_pc(&self) -> u32 {
         self.pc
+    }
+
+    // pub fn get_gprs(&self) -> &[u32; 32] {
+    //     &self.gpr
+    // }
+
+    pub fn get_mapping(&self) -> std::collections::HashMap<String, u32> {
+        self.gpr
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| (REG_NAMES[i].to_string(), v))
+            .collect()
     }
 
     pub fn execute(&mut self, n_inst: u64, mem: &mut Memory) -> REMUState {
