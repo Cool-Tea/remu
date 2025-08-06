@@ -1,4 +1,3 @@
-mod config;
 mod cpu;
 mod debug;
 mod isa;

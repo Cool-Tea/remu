@@ -9,7 +9,7 @@ pub enum Command {
     Scan { expr: String, len: u32 },
     Print { expr: String },
     Watchpoint { expr: String },
-    Breakpoint { expr: String },
+    Breakpoint { expr: String, cond: Option<String> },
     Deletepoint { id: u32 },
 }
 
@@ -46,9 +46,16 @@ impl Command {
             "w" => Some(Command::Watchpoint {
                 expr: args.to_string(),
             }),
-            "b" => Some(Command::Breakpoint {
-                expr: args.to_string(),
-            }),
+            "b" => match args.split_once("if") {
+                Some((expr, cond)) => Some(Command::Breakpoint {
+                    expr: expr.trim().to_string(),
+                    cond: Some(cond.trim().to_string()),
+                }),
+                None => Some(Command::Breakpoint {
+                    expr: args.to_string(),
+                    cond: None,
+                }),
+            },
             "d" => {
                 let id = args.parse().ok()?;
                 Some(Command::Deletepoint { id })

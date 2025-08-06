@@ -1,8 +1,7 @@
-use crate::config::MEMORY_SIZE;
 use crate::cpu::CPU;
 use crate::isa::BASE_ADDRESS;
 use crate::mem::Memory;
-use crate::remu::State;
+use crate::remu::{MEMORY_SIZE, State};
 use crate::utils::expr::evaluate_expr;
 
 #[derive(Debug, Clone)]
@@ -63,6 +62,11 @@ impl Emulator {
 
     pub fn eval_expr(&self, expr: &str) -> Result<u32, String> {
         evaluate_expr(expr, &self.cpu.get_mapping(), &self.mem)
+    }
+
+    pub fn step(&mut self) -> State {
+        self.state = self.cpu.execute_once(&mut self.mem);
+        self.state
     }
 
     pub fn run(&mut self, n_inst: u64) -> State {

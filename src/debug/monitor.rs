@@ -1,18 +1,21 @@
-use crate::debug::{Command, Mode};
-use crate::isa::Instruction;
-use crate::isa::REG_NAMES;
-use crate::remu::Emulator;
-use crate::remu::State;
+use crate::debug::{Command, DBPoint, Mode};
+use crate::isa::{Instruction, REG_NAMES};
+use crate::remu::{Emulator, State};
 
 #[derive(Debug, Clone)]
 pub struct Monitor {
     emu: Emulator,
     mode: Mode,
+    points: Vec<DBPoint>,
 }
 
 impl Monitor {
     pub fn new(emu: Emulator, mode: Mode) -> Self {
-        Monitor { emu, mode }
+        Monitor {
+            emu,
+            mode,
+            points: Vec::new(),
+        }
     }
 
     pub fn set_mode(&mut self, mode: Mode) {
@@ -65,16 +68,14 @@ impl Monitor {
                     println!("{}", Command::help_msg());
                 }
                 Some(Command::Continue) => {
-                    // TODO:
-                    self.emu.run(u64::MAX);
+                    self.run_with_dbpoints(u64::MAX);
                 }
                 Some(Command::Quit) => {
                     let state = State::Halted { pc, ret_code: 0 };
                     self.emu.set_state(state);
-                    break state;
                 }
                 Some(Command::Step { count }) => {
-                    self.emu.run(count as u64);
+                    self.run_with_dbpoints(count as u64);
                 }
                 Some(Command::InfoRegs) => {
                     println!("==== GPRS ====");
@@ -83,7 +84,23 @@ impl Monitor {
                     }
                 }
                 Some(Command::InfoPoints) => {
-                    todo!("Display breakpoints and watchpoints");
+                    println!("ID  Type        Expr");
+                    for (i, point) in self.points.iter().enumerate() {
+                        match point {
+                            DBPoint::Breakpoint { addr, cond } => {
+                                println!(
+                                    "{i:2}  Breakpoint  {addr:#010x} ({})",
+                                    cond.as_deref().unwrap_or("no condition")
+                                );
+                            }
+                            DBPoint::Watchpoint { expr, old } => {
+                                println!(
+                                    "{i:2}  Watchpoint  '{expr}' (last value: {})",
+                                    *old as i32
+                                );
+                            }
+                        }
+                    }
                 }
                 Some(Command::Scan { expr, len }) => {
                     if len == 0 {
@@ -111,13 +128,33 @@ impl Monitor {
                     }
                 },
                 Some(Command::Watchpoint { expr }) => {
-                    todo!("Set watchpoint for expression: {expr}");
+                    let old = match self.emu.eval_expr(&expr) {
+                        Ok(value) => value,
+                        Err(e) => {
+                            println!("{e}");
+                            continue;
+                        }
+                    };
+                    let p = DBPoint::new_watchpoint(expr, old);
+                    self.points.push(p);
                 }
-                Some(Command::Breakpoint { expr }) => {
-                    todo!("Set breakpoint for expression: {expr}");
+                Some(Command::Breakpoint { expr, cond }) => {
+                    let addr = match self.emu.eval_expr(&expr) {
+                        Ok(value) => value,
+                        Err(e) => {
+                            println!("{e}");
+                            continue;
+                        }
+                    };
+                    let p = DBPoint::new_breakpoint(addr, cond);
+                    self.points.push(p);
                 }
                 Some(Command::Deletepoint { id }) => {
-                    todo!("Delete watchpoint/breakpoint with ID: {id}");
+                    if id as usize >= self.points.len() {
+                        println!("Invalid ID: {id}");
+                    } else {
+                        self.points.remove(id as usize);
+                    }
                 }
                 None => {
                     println!("Unknown command");
@@ -125,7 +162,7 @@ impl Monitor {
             }
 
             let state = self.emu.get_state();
-            if !matches!(state, State::Running { .. }) {
+            if matches!(state, State::Halted { .. }) {
                 break state;
             }
         };
@@ -138,5 +175,83 @@ impl Monitor {
                 unreachable!("REMU should halt, but got state: {:?}", s);
             }
         }
+    }
+
+    fn run_with_dbpoints(&mut self, n_inst: u64) -> State {
+        self.emu.set_state(State::Running {
+            pc: self.emu.get_pc(),
+        });
+        for _ in 0..n_inst {
+            // Check for breakpoints
+            if !matches!(self.check_breakpoints(), State::Running { .. }) {
+                break;
+            }
+
+            if !matches!(self.emu.step(), State::Running { .. }) {
+                break;
+            }
+
+            // Check for watchpoints
+            if !matches!(self.check_watchpoints(), State::Running { .. }) {
+                break;
+            }
+        }
+        self.emu.get_state()
+    }
+
+    fn check_breakpoints(&mut self) -> State {
+        let pc = self.emu.get_pc();
+        for (i, point) in self.points.iter().enumerate() {
+            if let DBPoint::Breakpoint { addr, cond } = point {
+                if *addr == pc {
+                    if let Some(cond) = cond {
+                        let value = match self.emu.eval_expr(cond) {
+                            Ok(value) => value,
+                            _ => continue,
+                        };
+                        if value != 0 {
+                            println!(
+                                "Breakpoint {i} hit at {pc:#010x} with condition '{cond}' evaluated to {value}"
+                            );
+                            self.emu.set_state(State::Stopped { pc });
+                            break;
+                        }
+                    } else {
+                        println!("Breakpoint {i} hit at {pc:#010x}");
+                        self.emu.set_state(State::Stopped { pc });
+                        break;
+                    }
+                }
+            }
+        }
+        self.emu.get_state()
+    }
+
+    fn check_watchpoints(&mut self) -> State {
+        let pc = self.emu.get_pc().wrapping_sub(4);
+        let mut update: Option<(usize, u32)> = None;
+        for (i, point) in self.points.iter().enumerate() {
+            if let DBPoint::Watchpoint { expr, old } = point {
+                let new_value = match self.emu.eval_expr(expr) {
+                    Ok(value) => value,
+                    _ => continue,
+                };
+                if new_value != *old {
+                    println!(
+                        "Watchpoint {i} triggered at {pc:#010x}: '{expr}' changed from {} to {}",
+                        *old as i32, new_value as i32
+                    );
+                    update = Some((i, new_value));
+                    self.emu.set_state(State::Stopped { pc });
+                    break;
+                }
+            }
+        }
+        if let Some((i, new_value)) = update {
+            if let Some(DBPoint::Watchpoint { old, .. }) = self.points.get_mut(i) {
+                *old = new_value;
+            }
+        }
+        self.emu.get_state()
     }
 }

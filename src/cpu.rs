@@ -38,14 +38,18 @@ impl CPU {
     pub fn execute(&mut self, n_inst: u64, mem: &mut Memory) -> State {
         let mut state = State::Running { pc: self.pc };
         for _ in 0..n_inst {
-            let inst = mem.vread(self.pc, 4);
-            self.pc = self.pc.wrapping_add(4);
-            state = self.execute_inst(inst, mem);
+            state = self.execute_once(mem);
             if !matches!(state, State::Running { .. }) {
                 break;
             }
         }
         state
+    }
+
+    pub fn execute_once(&mut self, mem: &mut Memory) -> State {
+        let inst = mem.vread(self.pc, 4);
+        self.pc = self.pc.wrapping_add(4);
+        self.execute_inst(inst, mem)
     }
 
     fn execute_inst(&mut self, inst: u32, mem: &mut Memory) -> State {
