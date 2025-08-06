@@ -11,6 +11,7 @@ pub enum Command {
     Watchpoint { expr: String },
     Breakpoint { expr: String, cond: Option<String> },
     Deletepoint { id: u32 },
+    List { expr: Option<String> },
 }
 
 impl Command {
@@ -59,6 +60,15 @@ impl Command {
             "d" => {
                 let id = args.parse().ok()?;
                 Some(Command::Deletepoint { id })
+            }
+            "l" => {
+                if args.is_empty() {
+                    Some(Command::List { expr: None })
+                } else {
+                    Some(Command::List {
+                        expr: Some(args.to_string()),
+                    })
+                }
             }
             _ => None,
         }

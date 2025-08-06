@@ -1,4 +1,4 @@
-use crate::debug::{Command, DBPoint, Mode};
+use crate::debug::{Command, DBPoint, INST_VIEW_LEN, Mode};
 use crate::isa::{Instruction, REG_NAMES};
 use crate::remu::{Emulator, State};
 
@@ -37,6 +37,15 @@ impl Monitor {
         }
     }
 
+    pub fn print_inst(&self, addr: u32, n_inst: u32) {
+        for i in 0..n_inst {
+            let pc = addr.wrapping_add(i * 4);
+            let bin_inst = self.emu.read_memory(pc, 4);
+            let inst = Instruction::decode(bin_inst);
+            println!("{pc:#010x} -> {bin_inst:#010x} {inst:?}");
+        }
+    }
+
     fn run_normal(&mut self) {
         match self.emu.run(u64::MAX) {
             State::Halted { pc, ret_code } => {
@@ -53,9 +62,7 @@ impl Monitor {
 
         let state = loop {
             let pc = self.emu.get_pc();
-            let bin_inst = self.emu.get_current_inst();
-            let inst = Instruction::decode(bin_inst);
-            println!("{pc:#010x} -> {bin_inst:#010x} {inst:?}");
+            self.print_inst(pc, 1);
 
             print!("(remu) ");
             stdout().flush().unwrap();
@@ -154,6 +161,16 @@ impl Monitor {
                         println!("Invalid ID: {id}");
                     } else {
                         self.points.remove(id as usize);
+                    }
+                }
+                Some(Command::List { expr }) => {
+                    if let Some(expr) = expr {
+                        match self.emu.eval_expr(&expr) {
+                            Ok(addr) => self.print_inst(addr, INST_VIEW_LEN),
+                            Err(e) => println!("{e}"),
+                        }
+                    } else {
+                        self.print_inst(pc, INST_VIEW_LEN);
                     }
                 }
                 None => {

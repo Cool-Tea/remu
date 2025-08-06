@@ -55,10 +55,10 @@ impl Emulator {
         self.state = state;
     }
 
-    pub fn get_current_inst(&self) -> u32 {
-        let pc = self.cpu.get_pc();
-        self.mem.vread(pc, 4)
-    }
+    // pub fn get_current_inst(&self) -> u32 {
+    //     let pc = self.cpu.get_pc();
+    //     self.mem.vread(pc, 4)
+    // }
 
     pub fn eval_expr(&self, expr: &str) -> Result<u32, String> {
         evaluate_expr(expr, &self.cpu.get_mapping(), &self.mem)
