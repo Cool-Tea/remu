@@ -1,5 +1,5 @@
 #[derive(Debug, Clone)]
-pub enum REMUCommand {
+pub enum Command {
     Help,
     Continue,
     Quit,
@@ -13,45 +13,45 @@ pub enum REMUCommand {
     Deletepoint { id: u32 },
 }
 
-impl REMUCommand {
+impl Command {
     pub fn parse(input: &str) -> Option<Self> {
         let (cmd, args) = match input.split_once(' ') {
             Some((cmd, args)) => (cmd.trim(), args.trim()),
             None => (input.trim(), ""),
         };
         match cmd {
-            "help" => Some(REMUCommand::Help),
-            "c" => Some(REMUCommand::Continue),
-            "q" => Some(REMUCommand::Quit),
+            "help" => Some(Command::Help),
+            "c" => Some(Command::Continue),
+            "q" => Some(Command::Quit),
             "s" => {
                 let count = args.parse().unwrap_or(1);
-                Some(REMUCommand::Step { count })
+                Some(Command::Step { count })
             }
             "info" => match args {
-                "r" => Some(REMUCommand::InfoRegs),
-                "p" => Some(REMUCommand::InfoPoints),
+                "r" => Some(Command::InfoRegs),
+                "p" => Some(Command::InfoPoints),
                 _ => None,
             },
             "x" => {
                 let (len, expr) = args.split_once(' ')?;
                 let len = len.parse().ok()?;
-                Some(REMUCommand::Scan {
+                Some(Command::Scan {
                     expr: expr.to_string(),
                     len,
                 })
             }
-            "p" => Some(REMUCommand::Print {
+            "p" => Some(Command::Print {
                 expr: args.to_string(),
             }),
-            "w" => Some(REMUCommand::Watchpoint {
+            "w" => Some(Command::Watchpoint {
                 expr: args.to_string(),
             }),
-            "b" => Some(REMUCommand::Breakpoint {
+            "b" => Some(Command::Breakpoint {
                 expr: args.to_string(),
             }),
             "d" => {
                 let id = args.parse().ok()?;
-                Some(REMUCommand::Deletepoint { id })
+                Some(Command::Deletepoint { id })
             }
             _ => None,
         }

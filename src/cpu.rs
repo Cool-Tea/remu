@@ -1,7 +1,6 @@
-use crate::config::REG_NAMES;
-use crate::isa::Instruction;
+use crate::isa::{Instruction, REG_NAMES};
 use crate::mem::Memory;
-use crate::remu::state::REMUState;
+use crate::remu::State;
 
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Debug, Clone)]
@@ -15,10 +14,10 @@ impl CPU {
         CPU { pc, gpr: [0; 32] }
     }
 
-    // pub fn reset(&mut self, pc: u32) {
-    //     self.pc = pc;
-    //     self.gpr.fill(0);
-    // }
+    pub fn reset(&mut self, pc: u32) {
+        self.pc = pc;
+        self.gpr.fill(0);
+    }
 
     pub fn get_pc(&self) -> u32 {
         self.pc
@@ -36,20 +35,20 @@ impl CPU {
             .collect()
     }
 
-    pub fn execute(&mut self, n_inst: u64, mem: &mut Memory) -> REMUState {
-        let mut state = REMUState::Running { pc: self.pc };
+    pub fn execute(&mut self, n_inst: u64, mem: &mut Memory) -> State {
+        let mut state = State::Running { pc: self.pc };
         for _ in 0..n_inst {
             let inst = mem.vread(self.pc, 4);
             self.pc = self.pc.wrapping_add(4);
             state = self.execute_inst(inst, mem);
-            if !matches!(state, REMUState::Running { .. }) {
+            if !matches!(state, State::Running { .. }) {
                 break;
             }
         }
         state
     }
 
-    fn execute_inst(&mut self, inst: u32, mem: &mut Memory) -> REMUState {
+    fn execute_inst(&mut self, inst: u32, mem: &mut Memory) -> State {
         self.gpr[0] = 0; // x0 is always zero
         match Instruction::decode(inst) {
             // RV32 Base Integer Instructions
@@ -234,7 +233,7 @@ impl CPU {
             }
             Instruction::ECALL => todo!(),
             Instruction::EBREAK => {
-                return REMUState::Halted {
+                return State::Halted {
                     pc: self.pc.wrapping_sub(4),
                     ret_code: self.gpr[10], // a0 register
                 };
@@ -296,6 +295,6 @@ impl CPU {
                 }
             }
         }
-        REMUState::Running { pc: self.pc }
+        State::Running { pc: self.pc }
     }
 }

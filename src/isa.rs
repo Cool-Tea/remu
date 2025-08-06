@@ -1,5 +1,12 @@
 use paste::paste;
 
+pub const BASE_ADDRESS: u32 = 0x80000000;
+pub const REG_NAMES: [&str; 32] = [
+    "zero", "ra", "sp", "gp", "tp", "t0", "t1", "t2", "s0", "s1", "a0", "a1", "a2", "a3", "a4",
+    "a5", "a6", "a7", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11", "t3", "t4",
+    "t5", "t6",
+];
+
 const R_MASK: u32 = 0b11111110000000000111000001111111;
 const I_MASK: u32 = 0b00000000000000000111000001111111;
 const S_MASK: u32 = 0b00000000000000000111000001111111;
